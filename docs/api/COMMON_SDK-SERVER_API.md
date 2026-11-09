@@ -19,13 +19,14 @@ puppeteer:
 
 - Topic: Server Common SDK API
 - Author: OmniOne
-- Date: 2026-11-03
+- Date: 2026-11-09
 - Version: v3.0.0
 
 | Version | Date       | Changes                 |
 | ------- | ---------- | ----------------------- |
 | v1.0.0  | 2024-09-02 | Initial Draft           |
 | v3.0.0  | 2026-11-03 | Added ObjectUtil, OtpGenerator, LssClient, and base service implementations |
+| v3.0.0  | 2026-11-09 | Documented all public APIs and corrected signatures |
 
 
 <div style="page-break-after: always;"></div>
@@ -55,6 +56,9 @@ puppeteer:
     - [1.21 ObjectUtil](#121-objectutil)
     - [1.22 OtpGenerator](#122-otpgenerator)
     - [1.23 LssClient](#123-lssclient)
+    - [1.24 BlockChainManagerInterface](#124-blockchainmanagerinterface)
+    - [1.25 BlockChainConfig](#125-blockchainconfig)
+    - [1.26 LssConfig](#126-lssconfig)
 - [2. APIs - Domains](#2-apis---domains)
     - [2.1 DidDocCryptoHelper](#21-diddoccryptohelper)
     - [2.2 EcdhCryptoHelper](#22-ecdhcryptohelper)
@@ -66,14 +70,19 @@ puppeteer:
     - [3.4 VcService](#34-vcservice)
     - [3.5 WalletService](#35-walletservice)
     - [3.6 Base Service Implementations](#36-base-service-implementations)
-- [4. Data Models](#4-data-models)
-- [5. Enumerator](#5-enumerator)
-- [6. APIs - Exceptions](#6-apis---exceptions)
-    - [6.1 CommonSdkException](#61-commonsdkexception)
-    - [6.2 HttpClientException](#62-httpclientexception)
-    - [6.3 ErrorCode](#63-errorcode)
-    - [6.4 ErrorResponse](#64-errorresponse)
-- [7. Reference Classes](#7-reference-classes)
+- [4. APIs - Data Models](#4-apis---data-models)
+    - [4.1 Enums](#41-enums)
+    - [4.2 ECDH Data](#42-ecdh-data)
+    - [4.3 Signature Data](#43-signature-data)
+    - [4.4 Token Data](#44-token-data)
+    - [4.5 VC Data](#45-vc-data)
+    - [4.6 Did Data](#46-did-data)
+- [5. APIs - Exceptions](#5-apis---exceptions)
+    - [5.1 CommonSdkException](#51-commonsdkexception)
+    - [5.2 HttpClientException](#52-httpclientexception)
+    - [5.3 ErrorCode](#53-errorcode)
+    - [5.4 ErrorResponse](#54-errorresponse)
+- [6. Reference Classes](#6-reference-classes)
 
 # 1. APIs - Utils
 
@@ -558,6 +567,40 @@ String keyId = DidUtil.extractKeyId("did:example:1234#key-1");
 ```
 <br>
 
+## 1.2.3 extractVersion
+
+### Class Name
+`DidUtil`
+
+### Function Name
+`extractVersion`
+
+### Function Introduction
+`Extracts the versionId query value from a DID URL.`
+
+Reads the value after `versionId=` up to the next `&`, or up to `#` when there is no `&` after it. Throws `NullPointerException` if `url` is null and `NumberFormatException` if the value is not a number in the `short` range.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| url | String | DID URL (e.g. `did:example:123?versionId=2#assert`) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| Short | Version number, or null if the URL has no `versionId=` | O | |
+
+### Function Declaration
+```java
+static Short extractVersion(String url)
+```
+
+### Function Usage
+```java
+Short version = DidUtil.extractVersion("did:example:123?versionId=2");
+```
+<br>
+
 ## 1.3 DidValidator
 
 ## 1.3.1 isValidDid
@@ -636,6 +679,8 @@ boolean isValid = DidValidator.isValidDidKeyUrl("did:example:1234?versionId=1#ke
 
 ### Function Introduction
 `Creates a Gson object with custom serialization/deserialization registered for AttributeDef.ATTR_TYPE.`
+
+The registered adapter writes `ATTR_TYPE` with `getValue()` (`String`, `Number`) and reads it case-insensitively: the JSON string is upper-cased and passed to `ATTR_TYPE.valueOf`, so `"string"` and `"String"` both become `STRING`, and an unknown value throws `IllegalArgumentException`.
 
 ### Input Parameters
 n/a
@@ -915,6 +960,102 @@ static String generateOfferId()
 ### Function Usage
 ```java
 String offerId = IdGenerator.generateOfferId();
+```
+<br>
+
+## 1.7.3 generateUUID
+
+### Class Name
+`IdGenerator`
+
+### Function Name
+`generateUUID`
+
+### Function Introduction
+`Generates a random UUID string.`
+
+Returns `UUID.randomUUID().toString()`, the same format as `generateTxId` and `generateOfferId`.
+
+### Input Parameters
+n/a
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | Random UUID (36 characters with hyphens) | M | |
+
+### Function Declaration
+```java
+static String generateUUID()
+```
+
+### Function Usage
+```java
+String id = IdGenerator.generateUUID();
+```
+<br>
+
+## 1.7.4 generateRefId
+
+### Class Name
+`IdGenerator`
+
+### Function Name
+`generateRefId`
+
+### Function Introduction
+`Generates a 17-character random reference ID.`
+
+Each character is picked with `SecureRandom` from `A-Z`, `a-z` and `0-9`.
+
+### Input Parameters
+n/a
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | 17-character alphanumeric string | M | |
+
+### Function Declaration
+```java
+static String generateRefId()
+```
+
+### Function Usage
+```java
+String refId = IdGenerator.generateRefId();
+```
+<br>
+
+## 1.7.5 generateMessageId
+
+### Class Name
+`IdGenerator`
+
+### Function Name
+`generateMessageId`
+
+### Function Introduction
+`Generates a message ID from the current time and a random hex suffix.`
+
+Format: `yyyyMMddHHmmss` in the JVM default time zone, 6 digits, then the first 8 lowercase hex characters of a random UUID. The 6 digits are the current millisecond multiplied by 1000, so the last three digits are always `000`.
+
+### Input Parameters
+n/a
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | 28-character message ID | M | |
+
+### Function Declaration
+```java
+static String generateMessageId()
+```
+
+### Function Usage
+```java
+String messageId = IdGenerator.generateMessageId();
 ```
 <br>
 
@@ -1265,6 +1406,8 @@ ValidationUtil.validate(myObject);
 ### Function Introduction
 `Connects to the blockchain network.`
 
+Creates a blockchain SDK `ContractApi` for `config.getBlockChainType()` (`FABRIC`, otherwise EVM) from `propertiesFilePath` and returns the SDK's built-in `BlockChainManagerInterface` implementation (see 1.24) that wraps it. DID Documents are registered with `config.getRoleType()`. Any failure throws `CommonSdkException` (`BLOCKCHAIN_CONNECT_FAILED`).
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
@@ -1297,6 +1440,8 @@ BlockChainManagerInterface manager = BaseBlockChainUtil.connect(config);
 ### Function Introduction
 `Registers a DID Document to the blockchain.`
 
+Calls `blockChain.registerDidDocument(did, didDocument)`. See 1.24.1: in the current version the built-in implementation cannot register an ordinary DID Document.
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
@@ -1328,6 +1473,8 @@ BaseBlockChainUtil.registerDidDocument(manager, did, doc);
 
 ### Function Introduction
 `Retrieves a DID Document from the blockchain.`
+
+Calls `blockChain.getDidDocument(did)` (see 1.24.2).
 
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
@@ -1362,6 +1509,8 @@ DidDocument doc = BaseBlockChainUtil.getDidDocument(manager, did);
 ### Function Introduction
 `Registers VC metadata to the blockchain.`
 
+Calls `blockChain.registerVcMetadata(vcId, vcMetadata)` (see 1.24.3). The built-in implementation ignores `vcId` and uses the ID inside `vcMetadata`.
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
@@ -1393,6 +1542,8 @@ BaseBlockChainUtil.registerVcMetadata(manager, vcId, meta);
 
 ### Function Introduction
 `Retrieves VC metadata from the blockchain.`
+
+Calls `blockChain.getVcMetadata(vcId)` (see 1.24.4).
 
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
@@ -1427,6 +1578,8 @@ VcMetadata meta = BaseBlockChainUtil.getVcMetadata(manager, vcId);
 ### Function Introduction
 `Updates the status of a DID Document.`
 
+Calls `blockChain.updateDidDocStatus(did, status)` (see 1.24.5). With the built-in implementation the result is null on EVM.
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
@@ -1437,7 +1590,7 @@ VcMetadata meta = BaseBlockChainUtil.getVcMetadata(manager, vcId);
 ### Output Parameters
 | Type | Description | M/O | Note |
 |---|---|---|---|
-| DidDocument | Updated DID Document | M | |
+| DidDocument | Updated DID Document. null on EVM | O | |
 
 ### Function Declaration
 ```java
@@ -1446,7 +1599,7 @@ static DidDocument updateDidDocStatus(BlockChainManagerInterface blockChain, Str
 
 ### Function Usage
 ```java
-BaseBlockChainUtil.updateDidDocStatus(manager, did, DidDocStatus.Deactivated);
+BaseBlockChainUtil.updateDidDocStatus(manager, did, DidDocStatus.DEACTIVATED);
 ```
 <br>
 
@@ -1460,6 +1613,8 @@ BaseBlockChainUtil.updateDidDocStatus(manager, did, DidDocStatus.Deactivated);
 
 ### Function Introduction
 `Updates the status of a VC.`
+
+Calls `blockChain.updateVcStatus(vcId, status)` (see 1.24.6).
 
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
@@ -1478,7 +1633,143 @@ static void updateVcStatus(BlockChainManagerInterface blockChain, String vcId, V
 
 ### Function Usage
 ```java
-BaseBlockChainUtil.updateVcStatus(manager, vcId, VcStatus.Revoked);
+BaseBlockChainUtil.updateVcStatus(manager, vcId, VcStatus.REVOKED);
+```
+<br>
+
+## 1.16.8 removeIndex
+
+### Class Name
+`BaseBlockChainUtil`
+
+### Function Name
+`removeIndex`
+
+### Function Introduction
+`Removes one index entry from the ledger through the blockchain manager.`
+
+Calls `blockChain.removeIndex(index)`. The built-in implementation supports Hyperledger Fabric only (see 1.24.7).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| blockChain | BlockChainManagerInterface | Blockchain manager | M | |
+| index | String | Index to remove | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+static void removeIndex(BlockChainManagerInterface blockChain, String index) throws CommonSdkException
+```
+
+### Function Usage
+```java
+BaseBlockChainUtil.removeIndex(manager, index);
+```
+<br>
+
+## 1.16.9 removeIndexAll
+
+### Class Name
+`BaseBlockChainUtil`
+
+### Function Name
+`removeIndexAll`
+
+### Function Introduction
+`Removes all index entries from the ledger through the blockchain manager.`
+
+Calls `blockChain.removeIndexAll()`. The built-in implementation supports Hyperledger Fabric only (see 1.24.8).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| blockChain | BlockChainManagerInterface | Blockchain manager | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+static void removeIndexAll(BlockChainManagerInterface blockChain) throws CommonSdkException
+```
+
+### Function Usage
+```java
+BaseBlockChainUtil.removeIndexAll(manager);
+```
+<br>
+
+## 1.16.10 findDidDocument
+
+### Class Name
+`BaseBlockChainUtil`
+
+### Function Name
+`findDidDocument`
+
+### Function Introduction
+`Retrieves a DID Document and its status with an existing ContractApi.`
+
+Calls `contractApi.getDidDoc(did)`. Unlike `getDidDocument` (1.16.3), it also returns the document status. Any failure throws `CommonSdkException` (`BLOCKCHAIN_GET_DID_DOCUMENT_FAILED`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| contractApi | ContractApi | Blockchain SDK `ContractApi`. The caller creates and reuses it | M | |
+| did | String | DID key URL to look up (e.g. `did:example:issuer?versionId=1`) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| DidDocAndStatus | DID Document (`getDocument()`) and its status (`getStatus()`) | M | |
+
+### Function Declaration
+```java
+static DidDocAndStatus findDidDocument(ContractApi contractApi, String did) throws CommonSdkException
+```
+
+### Function Usage
+```java
+ContractApi contractApi = BaseBlockChainUtil.createContractApi(config);
+DidDocAndStatus result = BaseBlockChainUtil.findDidDocument(contractApi, "did:example:issuer?versionId=1");
+DidDocument doc = result.getDocument();
+```
+<br>
+
+## 1.16.11 createContractApi
+
+### Class Name
+`BaseBlockChainUtil`
+
+### Function Name
+`createContractApi`
+
+### Function Introduction
+`Creates a blockchain SDK ContractApi from the configuration.`
+
+Creates a Fabric `ContractApi` when `blockChainType` is `FABRIC`, otherwise (including null) an EVM one, from the properties file at `propertiesFilePath`. `roleType` is not used. Unlike `connect`, it returns the raw `ContractApi`, so the caller can keep one instance and call blockchain SDK functions directly. Any failure throws `CommonSdkException` (`BLOCKCHAIN_CONNECT_FAILED`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| config | BlockChainConfig | Blockchain configuration (see 1.25) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| ContractApi | Fabric or EVM `ContractApi` | M | |
+
+### Function Declaration
+```java
+static ContractApi createContractApi(BlockChainConfig config) throws CommonSdkException
+```
+
+### Function Usage
+```java
+ContractApi contractApi = BaseBlockChainUtil.createContractApi(config);
 ```
 <br>
 
@@ -1512,7 +1803,7 @@ static KeyPairInterface generateKeyPair(EccCurveType curveType) throws CommonSdk
 
 ### Function Usage
 ```java
-KeyPairInterface pair = BaseCryptoUtil.generateKeyPair(EccCurveType.Secp256r1);
+KeyPairInterface pair = BaseCryptoUtil.generateKeyPair(EccCurveType.SECP256R1);
 ```
 <br>
 
@@ -1546,7 +1837,7 @@ static byte[] generateSharedSecret(byte[] publicKey, byte[] privateKey, EccCurve
 
 ### Function Usage
 ```java
-byte[] secret = BaseCryptoUtil.generateSharedSecret(pubKey, privKey, EccCurveType.Secp256r1);
+byte[] secret = BaseCryptoUtil.generateSharedSecret(pubKey, privKey, EccCurveType.SECP256R1);
 ```
 <br>
 
@@ -1593,12 +1884,14 @@ byte[] nonce = BaseCryptoUtil.generateNonce(16);
 ### Function Introduction
 `Verifies a digital signature using the public key.`
 
+The crypto SDK verifies `message` as a digest, so pass the SHA-256 hash of the signed data, not the data itself. Failure throws `CommonSdkException` (`SIGNATURE_VERIFICATION_FAILED`); a null `curveType` throws `INVALID_ECC_CURVE_TYPE`.
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
-| encodedPublicKey | String | Encoded public key | M | |
-| signature | String | Signature to verify | M | |
-| message | byte[] | Original message | M | |
+| encodedPublicKey | String | Multibase-encoded compressed public key | M | |
+| signature | String | Multibase-encoded compact signature | M | |
+| message | byte[] | SHA-256 hash of the signed data | M | |
 | curveType | EccCurveType | ECC curve type | M | |
 
 ### Output Parameters
@@ -1611,7 +1904,7 @@ static void verifySignature(String encodedPublicKey, String signature, byte[] me
 
 ### Function Usage
 ```java
-BaseCryptoUtil.verifySignature(pubKeyStr, sigStr, msgBytes, EccCurveType.Secp256r1);
+BaseCryptoUtil.verifySignature(pubKeyStr, sigStr, msgBytes, EccCurveType.SECP256R1);
 ```
 <br>
 
@@ -1644,7 +1937,7 @@ static byte[] compressPublicKey(byte[] publicKey, EccCurveType curveType) throws
 
 ### Function Usage
 ```java
-byte[] compressed = BaseCryptoUtil.compressPublicKey(pubKey, EccCurveType.Secp256r1);
+byte[] compressed = BaseCryptoUtil.compressPublicKey(pubKey, EccCurveType.SECP256R1);
 ```
 <br>
 
@@ -1677,7 +1970,7 @@ static byte[] decompressPublicKey(byte[] compressedKey, EccCurveType curveType) 
 
 ### Function Usage
 ```java
-byte[] uncompressed = BaseCryptoUtil.decompressPublicKey(compKey, EccCurveType.Secp256r1);
+byte[] uncompressed = BaseCryptoUtil.decompressPublicKey(compKey, EccCurveType.SECP256R1);
 ```
 <br>
 
@@ -1784,6 +2077,149 @@ static byte[] decrypt(byte[] cipherText, byte[] key, byte[] iv, SymmetricCipherT
 ### Function Usage
 ```java
 byte[] decrypted = BaseCryptoUtil.decrypt(encrypted, key, iv, SymmetricCipherType.AES_256_CBC, SymmetricPaddingType.PKCS5);
+```
+<br>
+
+## 1.17.10 verifySignature (Bytes)
+
+### Class Name
+`BaseCryptoUtil`
+
+### Function Name
+`verifySignature`
+
+### Function Introduction
+`Verifies a digital signature given as raw bytes.`
+
+Same as 1.17.4 except that the signature is not multibase-decoded. Use it for a signature that was Base64URL-decoded from a JWT. Failure throws `CommonSdkException` (`SIGNATURE_VERIFICATION_FAILED`); a null `curveType` throws `INVALID_ECC_CURVE_TYPE`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| encodedPublicKey | String | Multibase-encoded compressed public key (33 bytes after decoding) | M | |
+| signatureBytes | byte[] | Compact signature bytes | M | |
+| message | byte[] | SHA-256 hash of the signed data | M | |
+| curveType | EccCurveType | ECC curve type | M | |
+
+### Output Parameters
+n/a (Throws exception if verification fails)
+
+### Function Declaration
+```java
+static void verifySignature(String encodedPublicKey, byte[] signatureBytes, byte[] message, EccCurveType curveType) throws CommonSdkException
+```
+
+### Function Usage
+```java
+BaseCryptoUtil.verifySignature(pubKeyStr, sigBytes, hashBytes, EccCurveType.SECP256R1);
+```
+<br>
+
+## 1.17.11 decrypt (Multibase)
+
+### Class Name
+`BaseCryptoUtil`
+
+### Function Name
+`decrypt`
+
+### Function Introduction
+`Decrypts multibase-encoded ciphertext with a symmetric key.`
+
+Decodes `encodedCipherText` with multibase, then works like 1.17.9. A decoding error throws `CommonSdkException` (`DECODING_FAILED`); a decryption error throws `DECRYPTION_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| encodedCipherText | String | Multibase-encoded ciphertext | M | |
+| key | byte[] | Decryption key | M | |
+| iv | byte[] | Initialization Vector (IV) | M | |
+| cipherType | SymmetricCipherType | Symmetric cipher type | M | |
+| paddingType | SymmetricPaddingType | Padding type | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| byte[] | Decrypted data | M | |
+
+### Function Declaration
+```java
+static byte[] decrypt(String encodedCipherText, byte[] key, byte[] iv, SymmetricCipherType cipherType, SymmetricPaddingType paddingType) throws CommonSdkException
+```
+
+### Function Usage
+```java
+byte[] plain = BaseCryptoUtil.decrypt(encodedCipherText, sessionKey, iv, SymmetricCipherType.AES_256_CBC, SymmetricPaddingType.PKCS5);
+```
+<br>
+
+## 1.17.12 mergeNonce (Bytes)
+
+### Class Name
+`BaseCryptoUtil`
+
+### Function Name
+`mergeNonce`
+
+### Function Introduction
+`Merges a client nonce and a server nonce into one value.`
+
+Returns the SHA-256 hash of `clientNonce` followed by `serverNonce` (crypto SDK `DigestUtils.mergeNonce`). Unlike `mergeSharedSecretAndNonce`, the result is not cut to a key length. A null argument throws `CommonSdkException` (`NONCE_MERGE_FAILED`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| clientNonce | byte[] | Client nonce | M | |
+| serverNonce | byte[] | Server nonce | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| byte[] | Merged nonce (32 bytes) | M | |
+
+### Function Declaration
+```java
+static byte[] mergeNonce(byte[] clientNonce, byte[] serverNonce) throws CommonSdkException
+```
+
+### Function Usage
+```java
+byte[] mergedNonce = BaseCryptoUtil.mergeNonce(clientNonceBytes, serverNonceBytes);
+```
+<br>
+
+## 1.17.13 mergeNonce (Multibase)
+
+### Class Name
+`BaseCryptoUtil`
+
+### Function Name
+`mergeNonce`
+
+### Function Introduction
+`Merges two multibase-encoded nonces.`
+
+Decodes both values with multibase and calls 1.17.12. A decoding failure also throws `NONCE_MERGE_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| encodedClientNonce | String | Multibase-encoded client nonce | M | |
+| encodedServerNonce | String | Multibase-encoded server nonce | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| byte[] | Merged nonce (32 bytes) | M | |
+
+### Function Declaration
+```java
+static byte[] mergeNonce(String encodedClientNonce, String encodedServerNonce) throws CommonSdkException
+```
+
+### Function Usage
+```java
+byte[] mergedNonce = BaseCryptoUtil.mergeNonce(encodedClientNonce, encodedServerNonce);
 ```
 <br>
 
@@ -1897,6 +2333,8 @@ VerificationMethod method = BaseCoreDidUtil.getVerificationMethod(manager, "key-
 ### Function Introduction
 `Retrieves a Verification Method from DidDocument by Key ID.`
 
+Returns the first verification method whose `id` equals `keyId` or ends with `#` + `keyId`. Pass the key ID part (e.g. `assert`): a full DID key URL such as `did:example:issuer?versionId=1#assert` does not match a short id such as `assert`. If none matches, throws `CommonSdkException` (`DID_DOC_VERIFICATION_METHOD_NOT_FOUND`).
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
@@ -1930,6 +2368,8 @@ VerificationMethod method = BaseCoreDidUtil.getVerificationMethod(doc, "key-1");
 ### Function Introduction
 `Retrieves the public key corresponding to a specific Key ID from the DID Document.`
 
+Finds the verification method with the rule in 1.18.4 and returns its `publicKeyMultibase`. Throws `CommonSdkException` (`DID_DOC_VERIFICATION_METHOD_NOT_FOUND`) if no method matches and `DID_DOCUMENT_VERIFICATION_FAILED` if the method has no `publicKeyMultibase`.
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
@@ -1939,7 +2379,7 @@ VerificationMethod method = BaseCoreDidUtil.getVerificationMethod(doc, "key-1");
 ### Output Parameters
 | Type | Description | M/O | Note |
 |---|---|---|---|
-| String | Public key (Multibase or other stored format) | M | |
+| String | Public key (`publicKeyMultibase`) | M | |
 
 ### Function Declaration
 ```java
@@ -2051,6 +2491,178 @@ DidDocument signedDoc = BaseCoreDidUtil.signAndAddProof(manager, wallet, keyIds)
 ```
 <br>
 
+## 1.18.9 setDidKeyType
+
+### Class Name
+`BaseCoreDidUtil`
+
+### Function Name
+`setDidKeyType`
+
+### Function Introduction
+`Converts a wallet key algorithm name to a DID key type string.`
+
+Maps `Rsa2048` to `RsaVerificationKey2018`, `Secp256r1` to `Secp256r1VerificationKey2018` and `Secp256k1` to `Secp256k1VerificationKey2018`. The input names are the values of the wallet `KeyElement.getAlgorithm()`. Throws `NullPointerException` if `algo` is null. Despite its name, the method only converts and does not change any state.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| algo | String | Key algorithm name (`Rsa2048`, `Secp256r1`, `Secp256k1`) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | DID key type, or null for any other name | O | |
+
+### Function Declaration
+```java
+static String setDidKeyType(String algo)
+```
+
+### Function Usage
+```java
+String keyType = BaseCoreDidUtil.setDidKeyType("Secp256r1"); // "Secp256r1VerificationKey2018"
+```
+<br>
+
+## 1.18.10 createDefaultProofPurposes
+
+### Class Name
+`BaseCoreDidUtil`
+
+### Function Name
+`createDefaultProofPurposes`
+
+### Function Introduction
+`Creates the default mapping from key ID to proof purposes.`
+
+Returns a `LinkedHashMap`: `auth` to `AUTHENTICATION`, `assert` to `ASSERTION_METHOD`, `keyagree` to `KEY_AGREEMENT`, `invoke` to `CAPABILITY_INVOCATION`. Each list is immutable. `ProofPurpose` here is the datamodel SDK `org.omnione.did.data.model.enums.did.ProofPurpose`, not the enum in 4.1.3. Pass the map to `getDidKeyInfosFromWallet` and `getSigningKeyIds`.
+
+### Input Parameters
+n/a
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| Map&lt;String, List&lt;ProofPurpose&gt;&gt; | Key ID to proof purposes | M | |
+
+### Function Declaration
+```java
+static Map<String, List<ProofPurpose>> createDefaultProofPurposes()
+```
+
+### Function Usage
+```java
+Map<String, List<ProofPurpose>> purposes = BaseCoreDidUtil.createDefaultProofPurposes();
+```
+<br>
+
+## 1.18.11 getDidKeyInfosFromWallet
+
+### Class Name
+`BaseCoreDidUtil`
+
+### Function Name
+`getDidKeyInfosFromWallet`
+
+### Function Introduction
+`Builds DID key information for every key in the wallet.`
+
+For each key ID in `walletManager.getKeyIdList()`, sets the key ID, the DID key type (`setDidKeyType` of the key algorithm), the public key, `controller`, `AuthType.Free` and the purposes for that key ID (an empty list if the key ID is not in `purposes`). A key whose algorithm is not mapped gets a null key type. A wallet error throws `CommonSdkException` (`FAILED_TO_LOAD_KEY_ELEMENT`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletManager | WalletManagerInterface | Connected wallet manager | M | |
+| controller | String | Controller DID | M | |
+| purposes | Map&lt;String, List&lt;ProofPurpose&gt;&gt; | Key ID to proof purposes | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| List&lt;DidKeyInfo&gt; | DID key information list, one entry per wallet key | M | |
+
+### Function Declaration
+```java
+static List<DidKeyInfo> getDidKeyInfosFromWallet(WalletManagerInterface walletManager, String controller, Map<String, List<ProofPurpose>> purposes)
+```
+
+### Function Usage
+```java
+List<DidKeyInfo> keyInfos = BaseCoreDidUtil.getDidKeyInfosFromWallet(wallet, "did:example:issuer", purposes);
+DidDocument doc = BaseCoreDidUtil.createDidDocument(new DidManager(), "did:example:issuer", "did:example:issuer", keyInfos);
+```
+<br>
+
+## 1.18.12 getSigningKeyIds
+
+### Class Name
+`BaseCoreDidUtil`
+
+### Function Name
+`getSigningKeyIds`
+
+### Function Introduction
+`Returns the key IDs that sign the DID Document.`
+
+Returns every key ID that has at least one purpose other than `KEY_AGREEMENT`. With `createDefaultProofPurposes()` the result is `auth`, `assert`, `invoke`. Pass it to `signAndAddProof`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| purposes | Map&lt;String, List&lt;ProofPurpose&gt;&gt; | Key ID to proof purposes | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| List&lt;String&gt; | Signing key IDs in map order | M | |
+
+### Function Declaration
+```java
+static List<String> getSigningKeyIds(Map<String, List<ProofPurpose>> purposes)
+```
+
+### Function Usage
+```java
+List<String> signingKeyIds = BaseCoreDidUtil.getSigningKeyIds(purposes);
+DidDocument signedDoc = BaseCoreDidUtil.signAndAddProof(manager, wallet, signingKeyIds);
+```
+<br>
+
+## 1.18.13 parseDid
+
+### Class Name
+`BaseCoreDidUtil`
+
+### Function Name
+`parseDid`
+
+### Function Introduction
+`Reads the DID (id field) from a DID Document JSON string.`
+
+Parses the JSON into a datamodel SDK `DidDocument` and returns `getId()`. It does not verify the document. A parsing failure throws `CommonSdkException` (`INVALID_DID_DOCUMENT`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| didDocJson | String | DID Document JSON string | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | DID (`id` of the document) | M | |
+
+### Function Declaration
+```java
+static String parseDid(String didDocJson) throws CommonSdkException
+```
+
+### Function Usage
+```java
+String did = BaseCoreDidUtil.parseDid(didDocJson);
+```
+<br>
+
 ## 1.19 BaseAccessTokenUtil
 
 ## 1.19.1 splitJwtToken
@@ -2127,26 +2739,27 @@ BaseAccessTokenUtil.verifyJwtSignature(components, pubKey);
 ### Function Introduction
 `Validates the token and extracts PII (Personally Identifiable Information) from the payload.`
 
+Runs the same steps as `verifyJwt` (1.19.11), then returns `extractPiiFromPayload` (1.19.9) of the payload. Each step throws `CommonSdkException` as described in its section.
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
-| accessToken | String | Access token to validate | M | |
-| didDocument | DidDocument | DID Document for signature verification | M | |
-| keyId | String | Key ID for signature verification | M | |
+| jwtToken | String | JWT token to validate | M | |
+| signerDidDocument | DidDocument | DID Document of the token signer | M | |
 
 ### Output Parameters
 | Type | Description | M/O | Note |
 |---|---|---|---|
-| String | Extracted PII (JSON string) | M | |
+| String | Value of the `pii` claim, or of `sub` if `pii` is absent | M | |
 
 ### Function Declaration
 ```java
-static String validateTokenAndExtractPii(String accessToken, DidDocument didDocument, String keyId) throws CommonSdkException
+static String validateTokenAndExtractPii(String jwtToken, DidDocument signerDidDocument)
 ```
 
 ### Function Usage
 ```java
-String pii = BaseAccessTokenUtil.validateTokenAndExtractPii(token, doc, "key-1");
+String pii = BaseAccessTokenUtil.validateTokenAndExtractPii(token, signerDidDocument);
 ```
 <br>
 
@@ -2161,12 +2774,15 @@ String pii = BaseAccessTokenUtil.validateTokenAndExtractPii(token, doc, "key-1")
 ### Function Introduction
 `Generates an access token.`
 
+Header: `typ` = `JWT`, `alg` = `ES256`, `kid` = `keyId`. Payload: the JSON fields of `tokenData` (its runtime class, so a subclass can add claims) plus `iat` and `exp` in epoch seconds, where `exp` = now + `expirationSeconds`. The method also sets `tokenData.expirationTime` to `exp`, so the argument object is modified. The signature is the wallet compact signature over the SHA-256 hash of `header.payload`, Base64URL-encoded without padding. Verify such a token with `verifyAccessToken`; `verifyJwt` also requires `kid` to be a DID key URL. Failure throws `CommonSdkException` (`TOKEN_GENERATION_FAILED`).
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
-| payload | String | Token payload (JSON string) | M | |
 | walletManager | WalletManagerInterface | Wallet manager | M | |
 | keyId | String | Key ID to sign with | M | |
+| tokenData | TokenData | Token data | M | |
+| expirationSeconds | long | Expiration time in seconds | M | |
 
 ### Output Parameters
 | Type | Description | M/O | Note |
@@ -2175,12 +2791,12 @@ String pii = BaseAccessTokenUtil.validateTokenAndExtractPii(token, doc, "key-1")
 
 ### Function Declaration
 ```java
-static String generateAccessToken(String payload, WalletManagerInterface walletManager, String keyId) throws CommonSdkException
+static String generateAccessToken(WalletManagerInterface walletManager, String keyId, TokenData tokenData, long expirationSeconds) throws CommonSdkException
 ```
 
 ### Function Usage
 ```java
-String token = BaseAccessTokenUtil.generateAccessToken(payloadJson, wallet, "key-1");
+String token = BaseAccessTokenUtil.generateAccessToken(walletManager, "key-1", tokenData, 3600L);
 ```
 <br>
 
@@ -2195,24 +2811,467 @@ String token = BaseAccessTokenUtil.generateAccessToken(payloadJson, wallet, "key
 ### Function Introduction
 `Verifies the validity of an access token.`
 
+Verifies the signature with `publicKey` (multibase-encoded compressed secp256r1 key), checks `iat` and `exp` as in 1.19.10, then returns `parseToken(token)`. It does not check `kid`. Failure throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`, `EXPIRED_TOKEN` or `TOKEN_PARSE_FAILED`).
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
-| accessToken | String | Access token to verify | M | |
-| didDocument | DidDocument | DID Document for verification | M | |
-| keyId | String | Key ID for verification | M | |
+| token | String | Access token to verify | M | |
+| publicKey | String | Public key for verification | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| TokenData | Verified token data | M | |
+
+### Function Declaration
+```java
+static TokenData verifyAccessToken(String token, String publicKey) throws CommonSdkException
+```
+
+### Function Usage
+```java
+TokenData tokenData = BaseAccessTokenUtil.verifyAccessToken(token, publicKey);
+```
+<br>
+
+## 1.19.6 extractPublicKeyFromDidDocument
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`extractPublicKeyFromDidDocument`
+
+### Function Introduction
+`Extracts the token verification public key (assert key) from the signer DID Document.`
+
+Calls `BaseCoreDidUtil.getPublicKey(signerDidDocument, "assert")`, so the document needs a verification method whose id is `assert` or ends with `#assert`. If there is none it throws `CommonSdkException` (`DID_DOC_VERIFICATION_METHOD_NOT_FOUND`); if the method has no `publicKeyMultibase` or the document is null, `DID_DOCUMENT_VERIFICATION_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| signerDidDocument | DidDocument | DID Document of the token signer | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | Multibase-encoded public key (`publicKeyMultibase`) | M | |
+
+### Function Declaration
+```java
+static String extractPublicKeyFromDidDocument(DidDocument signerDidDocument)
+```
+
+### Function Usage
+```java
+String publicKey = BaseAccessTokenUtil.extractPublicKeyFromDidDocument(signerDidDocument);
+```
+<br>
+
+## 1.19.7 extractKidFromHeader
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`extractKidFromHeader`
+
+### Function Introduction
+`Extracts the kid value from a JWT header.`
+
+Throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`) if the header is not Base64URL JSON or has no string `kid`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| header | String | Base64URL-encoded JWT header (`JwtComponents.getHeader()`) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | Value of the `kid` header | M | |
+
+### Function Declaration
+```java
+static String extractKidFromHeader(String header)
+```
+
+### Function Usage
+```java
+JwtComponents components = BaseAccessTokenUtil.splitJwtToken(token);
+String kid = BaseAccessTokenUtil.extractKidFromHeader(components.getHeader());
+```
+<br>
+
+## 1.19.8 validateSignerDid
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`validateSignerDid`
+
+### Function Introduction
+`Checks that the DID in kid matches the signer DID Document.`
+
+Compares `DidUtil.extractDid(kid)` with `signerDidDocument.getId()`. A mismatch or a null argument throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| kid | String | kid from the JWT header (DID key URL, e.g. `did:example:issuer?versionId=1#assert`) | M | |
+| signerDidDocument | DidDocument | DID Document of the token signer | M | |
+
+### Output Parameters
+n/a (Throws exception if invalid)
+
+### Function Declaration
+```java
+static void validateSignerDid(String kid, DidDocument signerDidDocument)
+```
+
+### Function Usage
+```java
+BaseAccessTokenUtil.validateSignerDid(kid, signerDidDocument);
+```
+<br>
+
+## 1.19.9 extractPiiFromPayload
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`extractPiiFromPayload`
+
+### Function Introduction
+`Extracts the PII claim from a JWT payload.`
+
+Throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`) if the payload is not Base64URL JSON or has neither `pii` nor `sub` as a string.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| payload | String | Base64URL-encoded JWT payload (`JwtComponents.getPayload()`) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | Value of the `pii` claim, or of `sub` if `pii` is absent | M | |
+
+### Function Declaration
+```java
+static String extractPiiFromPayload(String payload)
+```
+
+### Function Usage
+```java
+String pii = BaseAccessTokenUtil.extractPiiFromPayload(components.getPayload());
+```
+<br>
+
+## 1.19.10 validateTokenTimeClaimsFromPayload
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`validateTokenTimeClaimsFromPayload`
+
+### Function Introduction
+`Validates the iat and exp claims of a JWT payload against the current time.`
+
+`iat` and `exp` are epoch seconds (a JSON number or a numeric string) and both are required. If the current time is at or after `exp` it throws `CommonSdkException` (`EXPIRED_TOKEN`). A missing or non-numeric claim, an `iat` more than 300 seconds in the future, or `exp` not after `iat` throws `INVALID_ACCESS_TOKEN`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| payload | String | Base64URL-encoded JWT payload | M | |
+
+### Output Parameters
+n/a (Throws exception if invalid)
+
+### Function Declaration
+```java
+static void validateTokenTimeClaimsFromPayload(String payload)
+```
+
+### Function Usage
+```java
+BaseAccessTokenUtil.validateTokenTimeClaimsFromPayload(components.getPayload());
+```
+<br>
+
+## 1.19.11 verifyJwt
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`verifyJwt`
+
+### Function Introduction
+`Verifies a JWT with the signer DID Document without extracting PII.`
+
+Runs, in order: `splitJwtToken`, `extractKidFromHeader`, `validateSignerDid`, `extractPublicKeyFromDidDocument`, `verifyJwtSignature`, `validateTokenTimeClaimsFromPayload`. The `kid` header must therefore be a DID key URL whose DID equals the document id, and the signature must verify with the document `assert` key (secp256r1). Each step throws `CommonSdkException` as described in its section.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| jwtToken | String | JWT token to verify | M | |
+| signerDidDocument | DidDocument | DID Document of the token signer | M | |
 
 ### Output Parameters
 n/a (Throws exception if verification fails)
 
 ### Function Declaration
 ```java
-static void verifyAccessToken(String accessToken, DidDocument didDocument, String keyId) throws CommonSdkException
+static void verifyJwt(String jwtToken, DidDocument signerDidDocument)
 ```
 
 ### Function Usage
 ```java
-BaseAccessTokenUtil.verifyAccessToken(token, doc, "key-1");
+BaseAccessTokenUtil.verifyJwt(token, signerDidDocument);
+```
+<br>
+
+## 1.19.12 isTokenExpired
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`isTokenExpired`
+
+### Function Introduction
+`Checks whether the exp claim of a token has passed.`
+
+It reads the payload without verifying the signature or the time claims; use it only on a token already verified with `verifyJwt` or `verifyAccessToken`. A token that is not three dot-separated parts or whose payload is not Base64URL JSON throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`). A missing `exp` also throws `INVALID_ACCESS_TOKEN` instead of returning true. `exp` must be a JSON number; any other type throws `ClassCastException`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| token | String | JWT token string | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| Boolean | true if the current time is at or after `exp` | M | |
+
+### Function Declaration
+```java
+static Boolean isTokenExpired(String token) throws CommonSdkException
+```
+
+### Function Usage
+```java
+boolean expired = BaseAccessTokenUtil.isTokenExpired(token);
+```
+<br>
+
+## 1.19.13 getExpirationDateFromToken
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`getExpirationDateFromToken`
+
+### Function Introduction
+`Returns the exp claim of a token.`
+
+It reads the payload without verifying the signature or the time claims; use it only on a token already verified with `verifyJwt` or `verifyAccessToken`. A token that is not three dot-separated parts or whose payload is not Base64URL JSON throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`). A missing `exp` throws `INVALID_ACCESS_TOKEN`; a non-number `exp` throws `ClassCastException`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| token | String | JWT token string | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| long | Expiration time in epoch seconds | M | |
+
+### Function Declaration
+```java
+static long getExpirationDateFromToken(String token) throws CommonSdkException
+```
+
+### Function Usage
+```java
+long exp = BaseAccessTokenUtil.getExpirationDateFromToken(token);
+```
+<br>
+
+## 1.19.14 getUserIdFromToken
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`getUserIdFromToken`
+
+### Function Introduction
+`Returns the sub claim of a token.`
+
+It reads the payload without verifying the signature or the time claims; use it only on a token already verified with `verifyJwt` or `verifyAccessToken`. A token that is not three dot-separated parts or whose payload is not Base64URL JSON throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`). A missing `sub` throws `INVALID_ACCESS_TOKEN`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| token | String | JWT token string | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | Value of the `sub` claim | M | |
+
+### Function Declaration
+```java
+static String getUserIdFromToken(String token) throws CommonSdkException
+```
+
+### Function Usage
+```java
+String userId = BaseAccessTokenUtil.getUserIdFromToken(token);
+```
+<br>
+
+## 1.19.15 getAudienceFromToken
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`getAudienceFromToken`
+
+### Function Introduction
+`Returns the aud claim of a token as a list.`
+
+It reads the payload without verifying the signature or the time claims; use it only on a token already verified with `verifyJwt` or `verifyAccessToken`. A token that is not three dot-separated parts or whose payload is not Base64URL JSON throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`). A JSON array is returned as is; a single value is returned as a one-element list.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| token | String | JWT token string | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| List&lt;String&gt; | Audience values. Empty list if `aud` is absent | M | |
+
+### Function Declaration
+```java
+static List<String> getAudienceFromToken(String token) throws CommonSdkException
+```
+
+### Function Usage
+```java
+List<String> audiences = BaseAccessTokenUtil.getAudienceFromToken(token);
+```
+<br>
+
+## 1.19.16 validateAudience
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`validateAudience`
+
+### Function Introduction
+`Checks whether the aud claim of a token contains the expected audience.`
+
+It reads the payload without verifying the signature or the time claims; use it only on a token already verified with `verifyJwt` or `verifyAccessToken`. A token that is not three dot-separated parts or whose payload is not Base64URL JSON throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| token | String | JWT token string | M | |
+| expectedAudience | String | Expected audience (e.g. `https://verifier.example.org`) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| Boolean | true if `aud` contains `expectedAudience`. false if `expectedAudience` is null | M | |
+
+### Function Declaration
+```java
+static Boolean validateAudience(String token, String expectedAudience) throws CommonSdkException
+```
+
+### Function Usage
+```java
+boolean ok = BaseAccessTokenUtil.validateAudience(token, "https://verifier.example.org");
+```
+<br>
+
+## 1.19.17 getIssuerFromToken
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`getIssuerFromToken`
+
+### Function Introduction
+`Returns the iss claim of a token.`
+
+It reads the payload without verifying the signature or the time claims; use it only on a token already verified with `verifyJwt` or `verifyAccessToken`. A token that is not three dot-separated parts or whose payload is not Base64URL JSON throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`). A missing `iss` throws `INVALID_ACCESS_TOKEN`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| token | String | JWT token string | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | Value of the `iss` claim | M | |
+
+### Function Declaration
+```java
+static String getIssuerFromToken(String token) throws CommonSdkException
+```
+
+### Function Usage
+```java
+String issuer = BaseAccessTokenUtil.getIssuerFromToken(token);
+```
+<br>
+
+## 1.19.18 parseToken
+
+### Class Name
+`BaseAccessTokenUtil`
+
+### Function Name
+`parseToken`
+
+### Function Introduction
+`Parses the payload of a token into TokenData.`
+
+It reads the payload without verifying the signature or the time claims; use it only on a token already verified with `verifyJwt` or `verifyAccessToken`. Only the fields of `TokenData` are filled. A token that is not three parts throws `CommonSdkException` (`INVALID_ACCESS_TOKEN`); other parsing failures throw `TOKEN_PARSE_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| token | String | JWT token string | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| TokenData | Token data parsed from the payload | M | |
+
+### Function Declaration
+```java
+static TokenData parseToken(String token) throws CommonSdkException
+```
+
+### Function Usage
+```java
+TokenData tokenData = BaseAccessTokenUtil.parseToken(token);
 ```
 <br>
 
@@ -2232,8 +3291,8 @@ BaseAccessTokenUtil.verifyAccessToken(token, doc, "key-1");
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
-| walletPath | String | Path to save the wallet | M | |
-| password | char[] | Wallet password | M | |
+| walletFilePath | String | Path to save the wallet | M | |
+| password | String | Wallet password | M | |
 
 ### Output Parameters
 | Type | Description | M/O | Note |
@@ -2242,12 +3301,12 @@ BaseAccessTokenUtil.verifyAccessToken(token, doc, "key-1");
 
 ### Function Declaration
 ```java
-static WalletManagerInterface createWallet(String walletPath, char[] password) throws CommonSdkException
+static WalletManagerInterface createWallet(String walletFilePath, String password) throws CommonSdkException
 ```
 
 ### Function Usage
 ```java
-WalletManagerInterface wallet = BaseWalletUtil.createWallet("./wallet.db", "pass".toCharArray());
+WalletManagerInterface wallet = BaseWalletUtil.createWallet(walletFilePath, password);
 ```
 <br>
 
@@ -2265,8 +3324,8 @@ WalletManagerInterface wallet = BaseWalletUtil.createWallet("./wallet.db", "pass
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
-| walletPath | String | Path to the wallet file | M | |
-| password | char[] | Wallet password | M | |
+| walletFilePath | String | Path to the wallet file | M | |
+| password | String | Wallet password | M | |
 
 ### Output Parameters
 | Type | Description | M/O | Note |
@@ -2275,12 +3334,12 @@ WalletManagerInterface wallet = BaseWalletUtil.createWallet("./wallet.db", "pass
 
 ### Function Declaration
 ```java
-static WalletManagerInterface loadWallet(String walletPath, char[] password) throws CommonSdkException
+static WalletManagerInterface loadWallet(String walletFilePath, String password) throws CommonSdkException
 ```
 
 ### Function Usage
 ```java
-WalletManagerInterface wallet = BaseWalletUtil.loadWallet("./wallet.db", "pass".toCharArray());
+WalletManagerInterface wallet = BaseWalletUtil.loadWallet(walletFilePath, password);
 ```
 <br>
 
@@ -2295,24 +3354,28 @@ WalletManagerInterface wallet = BaseWalletUtil.loadWallet("./wallet.db", "pass".
 ### Function Introduction
 `Generates a new key within the wallet.`
 
+`SECP256R1` creates a secp256r1 key; null or any other value creates a secp256k1 key. Returns `keyId` as given. Failure throws `CommonSdkException` (`KEY_GENERATION_FAILED`).
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
 | walletManager | WalletManagerInterface | Wallet manager | M | |
 | keyId | String | Key ID to generate | M | |
-| algType | String | Algorithm type (e.g., "Secp256r1") | M | |
+| curveType | EccCurveType | Elliptic curve type | M | |
 
 ### Output Parameters
-n/a (Throws exception if failed)
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| String | Key ID | M | |
 
 ### Function Declaration
 ```java
-static void generateKey(WalletManagerInterface walletManager, String keyId, String algType) throws CommonSdkException
+static String generateKey(WalletManagerInterface walletManager, String keyId, EccCurveType curveType) throws CommonSdkException
 ```
 
 ### Function Usage
 ```java
-BaseWalletUtil.generateKey(wallet, "key-1", "Secp256r1");
+String keyId = BaseWalletUtil.generateKey(wallet, "key-1", EccCurveType.SECP256R1);
 ```
 <br>
 
@@ -2326,6 +3389,8 @@ BaseWalletUtil.generateKey(wallet, "key-1", "Secp256r1");
 
 ### Function Introduction
 `Signs data to generate a Compact Signature.`
+
+Hashes `data` with SHA-256 and signs the hash, the same as `generateCompactSignature` (1.20.5).
 
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
@@ -2347,6 +3412,313 @@ static byte[] sign(WalletManagerInterface walletManager, String keyId, byte[] da
 ### Function Usage
 ```java
 byte[] sig = BaseWalletUtil.sign(wallet, "key-1", dataBytes);
+```
+<br>
+
+## 1.20.5 generateCompactSignature (Bytes)
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`generateCompactSignature`
+
+### Function Introduction
+`Hashes data with SHA-256 and signs the hash with a wallet key.`
+
+Calls `walletManager.generateCompactSignatureFromHash(keyId, SHA-256(data))`. `sign` (1.20.4) gives the same result. Any failure throws `CommonSdkException` (`SIGNATURE_GENERATION_FAILED`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletManager | WalletManagerInterface | Connected wallet manager | M | |
+| keyId | String | Key ID to sign with | M | |
+| data | byte[] | Data to sign (hashed inside the method) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| byte[] | Compact signature | M | |
+
+### Function Declaration
+```java
+static byte[] generateCompactSignature(WalletManagerInterface walletManager, String keyId, byte[] data) throws CommonSdkException
+```
+
+### Function Usage
+```java
+byte[] signature = BaseWalletUtil.generateCompactSignature(wallet, "assert", dataBytes);
+```
+<br>
+
+## 1.20.6 generateCompactSignature (String)
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`generateCompactSignature`
+
+### Function Introduction
+`Signs a UTF-8 string with a wallet key.`
+
+Encodes `plainText` as UTF-8 and calls 1.20.5. A null `plainText` throws `NullPointerException`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletManager | WalletManagerInterface | Connected wallet manager | M | |
+| keyId | String | Key ID to sign with | M | |
+| plainText | String | Text to sign | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| byte[] | Compact signature | M | |
+
+### Function Declaration
+```java
+static byte[] generateCompactSignature(WalletManagerInterface walletManager, String keyId, String plainText) throws CommonSdkException
+```
+
+### Function Usage
+```java
+byte[] signature = BaseWalletUtil.generateCompactSignature(wallet, "assert", "message to sign");
+```
+<br>
+
+## 1.20.7 getFileWalletManager
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`getFileWalletManager`
+
+### Function Introduction
+`Returns a file wallet manager that is not yet connected to a wallet file.`
+
+Call `create` or `connect` on the result before use. Failure throws `CommonSdkException` (`FAILED_TO_GET_FILE_WALLET_MANAGER`).
+
+### Input Parameters
+n/a
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| WalletManagerInterface | File wallet manager (not connected) | M | |
+
+### Function Declaration
+```java
+static WalletManagerInterface getFileWalletManager() throws CommonSdkException
+```
+
+### Function Usage
+```java
+WalletManagerInterface wallet = BaseWalletUtil.getFileWalletManager();
+```
+<br>
+
+## 1.20.8 createFileWallet
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`createFileWallet`
+
+### Function Introduction
+`Creates a new file wallet without returning a manager.`
+
+Creates the wallet file encrypted with AES-256-CBC (PKCS5 padding). Call `connectFileWallet` to use it. If the file already exists it throws `CommonSdkException` (`WALLET_ALREADY_EXISTS`); other wallet errors throw `WALLET_CREATION_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletFilePath | String | Path of the wallet file | M | |
+| password | String | Wallet password | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+static void createFileWallet(String walletFilePath, String password) throws CommonSdkException
+```
+
+### Function Usage
+```java
+BaseWalletUtil.createFileWallet(walletFilePath, password);
+```
+<br>
+
+## 1.20.9 connectFileWallet
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`connectFileWallet`
+
+### Function Introduction
+`Connects to an existing file wallet.`
+
+Same as `loadWallet` (1.20.2). Failure throws `CommonSdkException` (`WALLET_LOAD_FAILED`).
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletFilePath | String | Path of the wallet file | M | |
+| password | String | Wallet password | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| WalletManagerInterface | Connected wallet manager | M | |
+
+### Function Declaration
+```java
+static WalletManagerInterface connectFileWallet(String walletFilePath, String password) throws CommonSdkException
+```
+
+### Function Usage
+```java
+WalletManagerInterface wallet = BaseWalletUtil.connectFileWallet(walletFilePath, password);
+```
+<br>
+
+## 1.20.10 generateKeyPair
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`generateKeyPair`
+
+### Function Introduction
+`Generates a secp256r1 key pair in the wallet.`
+
+The curve is fixed to secp256r1; use `generateKey` (1.20.3) for another curve. If the key ID already exists it throws `CommonSdkException` (`KEY_ALREADY_EXISTS`); other wallet errors throw `KEY_GENERATION_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletManager | WalletManagerInterface | Connected wallet manager | M | |
+| keyId | String | Key ID of the new key pair | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+static void generateKeyPair(WalletManagerInterface walletManager, String keyId) throws CommonSdkException
+```
+
+### Function Usage
+```java
+BaseWalletUtil.generateKeyPair(wallet, "assert");
+```
+<br>
+
+## 1.20.11 createFileWalletSafe
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`createFileWalletSafe`
+
+### Function Introduction
+`Creates a file wallet, or does nothing if the file already exists.`
+
+Calls `createFileWallet` and ignores `WALLET_ALREADY_EXISTS`. Other errors are thrown as is. The password of an existing file is not checked here.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletFilePath | String | Path of the wallet file | M | |
+| password | String | Wallet password | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+static void createFileWalletSafe(String walletFilePath, String password) throws CommonSdkException
+```
+
+### Function Usage
+```java
+BaseWalletUtil.createFileWalletSafe(walletFilePath, password);
+```
+<br>
+
+## 1.20.12 generateKeyPairSafe
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`generateKeyPairSafe`
+
+### Function Introduction
+`Generates a secp256r1 key pair, or does nothing if the key ID already exists.`
+
+Calls `generateKeyPair` and ignores `KEY_ALREADY_EXISTS`. An existing key is kept even if it uses another curve.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletManager | WalletManagerInterface | Connected wallet manager | M | |
+| keyId | String | Key ID to generate | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+static void generateKeyPairSafe(WalletManagerInterface walletManager, String keyId) throws CommonSdkException
+```
+
+### Function Usage
+```java
+BaseWalletUtil.generateKeyPairSafe(wallet, "assert");
+```
+<br>
+
+## 1.20.13 initializeWalletWithKeys
+
+### Class Name
+`BaseWalletUtil`
+
+### Function Name
+`initializeWalletWithKeys`
+
+### Function Introduction
+`Prepares a file wallet with the given keys and returns it connected.`
+
+Runs `createFileWalletSafe`, `connectFileWallet`, then `generateKeyPairSafe` for each key ID. Running it again on the same wallet is safe: the existing wallet and keys are kept. New keys are secp256r1.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| walletFilePath | String | Path of the wallet file | M | |
+| password | String | Wallet password | M | |
+| keyIds | String... | Key IDs to generate (variable arguments) | O | None means no key is generated |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| WalletManagerInterface | Connected wallet manager | M | |
+
+### Function Declaration
+```java
+static WalletManagerInterface initializeWalletWithKeys(String walletFilePath, String password, String... keyIds) throws CommonSdkException
+```
+
+### Function Usage
+```java
+WalletManagerInterface wallet = BaseWalletUtil.initializeWalletWithKeys(walletFilePath, password, "auth", "assert", "keyagree", "invoke");
 ```
 <br>
 
@@ -2384,7 +3756,7 @@ HTTP client for the LSS (Ledger Service Server). When `LssConfig` has an API key
 
 | Method | LSS API | Description |
 | ------ | ------- | ----------- |
-| `LssClient(LssConfig config)` | - | `LssConfig(baseUrl, apiKey, timeout)`. The default timeout is 30000 ms |
+| `LssClient(LssConfig config)` | - | `LssConfig(baseUrl, apiKey, timeout)`. The default timeout is 30000 ms. See 1.26 |
 | `void registerDid(Object requestBody)` | `POST /did-doc` | Registers a DID Document |
 | `void updateDid(Object requestBody)` | `PUT /did-doc` | Updates the DID Document status |
 | `String getDid(String did)` | `GET /did-doc?did=` | Returns the DID Document (JSON) |
@@ -2398,9 +3770,375 @@ HTTP client for the LSS (Ledger Service Server). When `LssConfig` has an API key
 
 ### Function Usage
 ```java
-LssClient client = new LssClient(new LssConfig("http://127.0.0.1:8098/lss/api/v1", "your_lss_api_key"));
+LssClient client = new LssClient(new LssConfig("https://lss.example.org/lss/api/v1", "your_lss_api_key"));
 String didDoc = client.getDid("did:omn:issuer");
 ```
+<br>
+
+## 1.24 BlockChainManagerInterface
+
+### Class Name
+`BlockChainManagerInterface` (`org.omnione.did.common.util.blockchain`)
+
+### Function Introduction
+Interface for ledger operations on DID Documents and VC metadata. `BaseBlockChainUtil.connect(BlockChainConfig)` returns the SDK's built-in implementation, which calls Hyperledger Fabric or an EVM chain through the blockchain SDK `ContractApi`. To use another ledger or a gateway, implement this interface yourself and pass the instance to the `BaseBlockChainUtil` static methods (1.16). Inside this SDK only those static methods call it, each one passing its arguments through unchanged; when to call them is up to the integrator.
+
+Every method declares `throws CommonSdkException` (an unchecked exception). The built-in implementation reports every failure that way, wrapping the cause with the error code given in each section; a custom implementation should follow the same rule so that callers handle errors in one place. `DidDocStatus` and `VcStatus` are the datamodel SDK enums `org.omnione.did.data.model.enums.did.DidDocStatus` and `org.omnione.did.data.model.enums.vc.VcStatus`.
+
+### Function Usage
+```java
+public class GatewayBlockChainManager implements BlockChainManagerInterface {
+    @Override
+    public DidDocument getDidDocument(String did) throws CommonSdkException {
+        /* look up the document; on failure throw new CommonSdkException(ErrorCode.BLOCKCHAIN_GET_DID_DOCUMENT_FAILED) */
+    }
+    // implement the other seven methods in the same way
+}
+
+BlockChainManagerInterface manager = new GatewayBlockChainManager();
+DidDocument doc = BaseBlockChainUtil.getDidDocument(manager, "did:example:issuer?versionId=1");
+```
+<br>
+
+## 1.24.1 registerDidDocument
+
+### Class Name
+`BlockChainManagerInterface`
+
+### Function Name
+`registerDidDocument`
+
+### Function Introduction
+`Registers a DID Document on the ledger.`
+
+Built-in implementation: converts `didDocument` to the blockchain SDK `InvokedDidDoc` by matching JSON field names and calls `registDidDoc` with `roleType` from `BlockChainConfig`. In the current version this conversion does not produce a valid `InvokedDidDoc` (a `DidDocument` has no `didDoc` field, and its `controller` is a string while `InvokedDidDoc.controller` is an object), so registering an ordinary DID Document fails. To register, build an `InvokedDidDoc` and call `registDidDoc` on a `ContractApi` from `createContractApi` (1.16.11). Failure: `BLOCKCHAIN_REGISTER_DID_DOCUMENT_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| did | String | DID of the document | M | Not used by the built-in implementation |
+| didDocument | DidDocument | DID Document to register | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+void registerDidDocument(String did, DidDocument didDocument) throws CommonSdkException
+```
+
+### Function Usage
+```java
+manager.registerDidDocument(did, didDocument);
+```
+<br>
+
+## 1.24.2 getDidDocument
+
+### Class Name
+`BlockChainManagerInterface`
+
+### Function Name
+`getDidDocument`
+
+### Function Introduction
+`Retrieves a DID Document from the ledger.`
+
+Built-in implementation: calls `ContractApi.getDidDoc(did)` and returns only the document; use `findDidDocument` (1.16.10) when you also need the status. Failure: `BLOCKCHAIN_GET_DID_DOCUMENT_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| did | String | DID key URL to look up | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| DidDocument | Retrieved DID Document | M | |
+
+### Function Declaration
+```java
+DidDocument getDidDocument(String did) throws CommonSdkException
+```
+
+### Function Usage
+```java
+DidDocument doc = manager.getDidDocument("did:example:issuer?versionId=1");
+```
+<br>
+
+## 1.24.3 registerVcMetadata
+
+### Class Name
+`BlockChainManagerInterface`
+
+### Function Name
+`registerVcMetadata`
+
+### Function Introduction
+`Registers VC metadata on the ledger.`
+
+Built-in implementation: calls `ContractApi.registVcMetadata(vcMetadata)`; the ID inside `vcMetadata` is used. Failure: `BLOCKCHAIN_REGISTER_VC_METADATA_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| vcId | String | VC identifier | M | Not used by the built-in implementation |
+| vcMetadata | VcMetadata | VC metadata to register | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+void registerVcMetadata(String vcId, VcMetadata vcMetadata) throws CommonSdkException
+```
+
+### Function Usage
+```java
+manager.registerVcMetadata(vcId, vcMetadata);
+```
+<br>
+
+## 1.24.4 getVcMetadata
+
+### Class Name
+`BlockChainManagerInterface`
+
+### Function Name
+`getVcMetadata`
+
+### Function Introduction
+`Retrieves VC metadata from the ledger.`
+
+Built-in implementation: calls `ContractApi.getVcMetadata(vcId)` and converts the result to `VcMetadata` through JSON. Failure: `BLOCKCHAIN_GET_VC_METADATA_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| vcId | String | VC identifier to look up | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| VcMetadata | Retrieved VC metadata | M | |
+
+### Function Declaration
+```java
+VcMetadata getVcMetadata(String vcId) throws CommonSdkException
+```
+
+### Function Usage
+```java
+VcMetadata meta = manager.getVcMetadata(vcId);
+```
+<br>
+
+## 1.24.5 updateDidDocStatus
+
+### Class Name
+`BlockChainManagerInterface`
+
+### Function Name
+`updateDidDocStatus`
+
+### Function Introduction
+`Changes the status of a DID Document on the ledger.`
+
+Built-in implementation: calls `ContractApi.updateDidDocStatus(did, status)`. Fabric returns the updated document; EVM returns no document, so the result is null. On EVM, `TERMINATED` cannot be set through this method because the ledger also needs a termination time. Failure: `BLOCKCHAIN_UPDATE_DID_DOCUMENT_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| did | String | DID key URL of the target document | M | |
+| status | DidDocStatus | New status | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| DidDocument | Updated DID Document. null on EVM | O | |
+
+### Function Declaration
+```java
+DidDocument updateDidDocStatus(String did, DidDocStatus status) throws CommonSdkException
+```
+
+### Function Usage
+```java
+manager.updateDidDocStatus("did:example:issuer?versionId=1", DidDocStatus.DEACTIVATED);
+```
+<br>
+
+## 1.24.6 updateVcStatus
+
+### Class Name
+`BlockChainManagerInterface`
+
+### Function Name
+`updateVcStatus`
+
+### Function Introduction
+`Changes the status of a VC on the ledger.`
+
+Built-in implementation: calls `ContractApi.updateVcStatus(vcId, status)`. Failure: `BLOCKCHAIN_UPDATE_VC_STATUS_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| vcId | String | Target VC identifier | M | |
+| status | VcStatus | New status | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+void updateVcStatus(String vcId, VcStatus status) throws CommonSdkException
+```
+
+### Function Usage
+```java
+manager.updateVcStatus(vcId, VcStatus.REVOKED);
+```
+<br>
+
+## 1.24.7 removeIndex
+
+### Class Name
+`BlockChainManagerInterface`
+
+### Function Name
+`removeIndex`
+
+### Function Introduction
+`Removes one index entry from the ledger.`
+
+Built-in implementation: Hyperledger Fabric only. Calls `FabricContractApi.removeIndex(index)`, which the blockchain SDK marks as a temporary function. On EVM, and on any failure, it throws `BLOCKCHAIN_REMOVE_INDEX_FAILED`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| index | String | Index to remove | M | |
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+void removeIndex(String index) throws CommonSdkException
+```
+
+### Function Usage
+```java
+manager.removeIndex(index);
+```
+<br>
+
+## 1.24.8 removeIndexAll
+
+### Class Name
+`BlockChainManagerInterface`
+
+### Function Name
+`removeIndexAll`
+
+### Function Introduction
+`Removes all index entries from the ledger.`
+
+Built-in implementation: Hyperledger Fabric only. Calls `FabricContractApi.removeAll()`, which the blockchain SDK marks as a temporary function. On EVM, and on any failure, it throws `BLOCKCHAIN_REMOVE_INDEX_FAILED`.
+
+### Input Parameters
+n/a
+
+### Output Parameters
+n/a (Throws exception if failed)
+
+### Function Declaration
+```java
+void removeIndexAll() throws CommonSdkException
+```
+
+### Function Usage
+```java
+manager.removeIndexAll();
+```
+<br>
+
+## 1.25 BlockChainConfig
+
+### Class Name
+`BlockChainConfig` (`org.omnione.did.common.util.blockchain`)
+
+### Class Description
+`Connection settings for BaseBlockChainUtil.connect and BaseBlockChainUtil.createContractApi.`
+
+### Fields
+| Name | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| propertiesFilePath | String | Path of the blockchain SDK properties file (Fabric or EVM connection settings) | M | No default |
+| roleType | RoleType | Role passed to `registDidDoc` when the built-in manager registers a DID Document | O | Default `RoleType.TAS` |
+| blockChainType | BlockChainConfig.BlockChainType | Ledger type | O | Default `EVM`. null is treated as `EVM` |
+
+Each field has a getter and a setter: `getPropertiesFilePath()`/`setPropertiesFilePath(String)`, `getRoleType()`/`setRoleType(RoleType)`, `getBlockChainType()`/`setBlockChainType(BlockChainType)`. `RoleType` is the datamodel SDK enum `org.omnione.did.data.model.enums.vc.RoleType`. `connect` and `createContractApi` read the values when they are called.
+
+### Enum Values
+`BlockChainConfig.BlockChainType`
+
+| Value | Description |
+|---|---|
+| FABRIC | Hyperledger Fabric |
+| EVM | EVM-compatible chain (e.g. Hyperledger Besu) |
+
+### Function Declaration
+```java
+BlockChainConfig()
+BlockChainConfig(String propertiesFilePath)
+BlockChainConfig(String propertiesFilePath, RoleType roleType)
+BlockChainConfig(String propertiesFilePath, RoleType roleType, BlockChainType blockChainType)
+```
+
+Arguments that are not given take the defaults above. The no-argument constructor leaves `propertiesFilePath` null, so set it before use.
+
+### Function Usage
+```java
+BlockChainConfig config = new BlockChainConfig("/opt/opendid/blockchain.properties", RoleType.ISSUER, BlockChainConfig.BlockChainType.FABRIC);
+BlockChainManagerInterface manager = BaseBlockChainUtil.connect(config);
+```
+<br>
+
+## 1.26 LssConfig
+
+### Class Name
+`LssConfig` (`org.omnione.did.common.util.lss`)
+
+### Class Description
+`Connection settings for LssClient (1.23).`
+
+### Fields
+| Name | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| baseUrl | String | LSS API base URL. Each request URL is `baseUrl` + path (e.g. `/did-doc`) | M | No default |
+| apiKey | String | Value of the `X-API-Key` header | O | Not sent when null or empty |
+| timeout | int | Connection timeout in milliseconds | O | Default 30000. Used only as the HTTP client connect timeout |
+
+Each field has a getter and a setter: `getBaseUrl()`/`setBaseUrl(String)`, `getApiKey()`/`setApiKey(String)`, `getTimeout()`/`setTimeout(int)`. `LssClient` copies the values in its constructor, so changing the config afterwards does not affect an existing client.
+
+### Function Declaration
+```java
+LssConfig()
+LssConfig(String baseUrl)
+LssConfig(String baseUrl, String apiKey)
+LssConfig(String baseUrl, String apiKey, int timeout)
+```
+
+Arguments that are not given keep the defaults above. The no-argument constructor leaves `baseUrl` null, so set it before creating `LssClient`.
+
+### Function Usage
+```java
+LssConfig config = new LssConfig("https://lss.example.org/lss/api/v1", lssApiKey, 10000);
+LssClient client = new LssClient(config);
+```
+<br>
 
 
 # 2. APIs - Domains
@@ -2469,7 +4207,7 @@ static InvokedDidDoc generateInvokedDidDoc(DidDocument invokerDidDoc, DidDocumen
 
 ### Function Usage
 ```java
-InvokedDidDoc invoked = DidDocCryptoHelper.generateInvokedDidDoc(invoker, owner, ProofType.Secp256k1Signature2019, "http://cert");
+InvokedDidDoc invoked = DidDocCryptoHelper.generateInvokedDidDoc(invoker, owner, ProofType.SECP_256K1_SIGNATURE_2018, "https://ca.example.org/cert");
 ```
 <br>
 
@@ -2520,6 +4258,8 @@ InvokedDidDoc signed = DidDocCryptoHelper.signInvokedDidDoc(unsigned, walletMgr,
 ### Function Introduction
 `Generates a session key via ECDH.`
 
+Same as 2.2.4 with `applyNonceHashing = false`.
+
 ### Input Parameters
 | Parameter | Type | Description | M/O | Note |
 |---|---|---|---|---|
@@ -2528,7 +4268,6 @@ InvokedDidDoc signed = DidDocCryptoHelper.signInvokedDidDoc(unsigned, walletMgr,
 | mergedNonce | byte[] | Merged Nonce | M | |
 | cipherType | SymmetricCipherType | Symmetric cipher type | M | |
 | curveType | EccCurveType | Elliptic curve type | M | |
-| applyNonceHashing | boolean | Whether to apply Nonce hashing | O | |
 
 ### Output Parameters
 | Type | Description | M/O | Note |
@@ -2609,6 +4348,45 @@ static SymmetricCipherType selectCipherType(Candidate candidate, SymmetricCipher
 ### Function Usage
 ```java
 SymmetricCipherType selected = EcdhCryptoHelper.selectCipherType(candidate, serverCipherType);
+```
+<br>
+
+## 2.2.4 generateSessionKey (Nonce Hashing)
+
+### Class Name
+`EcdhCryptoHelper`
+
+### Function Name
+`generateSessionKey`
+
+### Function Introduction
+`Generates a session key via ECDH, optionally hashing the merged nonce first.`
+
+Computes the ECDH shared secret on `curveType`. If `applyNonceHashing` is true, the nonce is replaced by its SHA-256 hash. The session key is `BaseCryptoUtil.mergeSharedSecretAndNonce(sharedSecret, nonce, cipherType)`: the SHA-256 hash of the shared secret followed by the nonce, cut to the key length. A null argument throws `CommonSdkException` (`INVALID_PARAMETER`). 2.2.1 is the same as calling this with `applyNonceHashing = false`.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| clientPublicKey | byte[] | Client public key | M | |
+| serverPrivateKey | byte[] | Server private key | M | |
+| mergedNonce | byte[] | Merged Nonce | M | |
+| cipherType | SymmetricCipherType | Symmetric cipher type | M | |
+| curveType | EccCurveType | Elliptic curve type | M | |
+| applyNonceHashing | boolean | Whether to hash `mergedNonce` with SHA-256 first | M | For legacy clients |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| byte[] | Generated session key (16 bytes for AES-128, 32 bytes for AES-256) | M | |
+
+### Function Declaration
+```java
+static byte[] generateSessionKey(byte[] clientPublicKey, byte[] serverPrivateKey, byte[] mergedNonce, SymmetricCipherType cipherType, EccCurveType curveType, boolean applyNonceHashing) throws CommonSdkException
+```
+
+### Function Usage
+```java
+byte[] sessionKey = EcdhCryptoHelper.generateSessionKey(clientPublicKey, serverPrivateKey, mergedNonce, SymmetricCipherType.AES_256_CBC, EccCurveType.SECP256R1, true);
 ```
 <br>
 
@@ -3241,7 +5019,7 @@ String generateKey(String keyId, EccCurveType curveType) throws CommonSdkExcepti
 
 ### Function Usage
 ```java
-String newKeyId = walletService.generateKey("key-1", EccCurveType.Secp256r1);
+String newKeyId = walletService.generateKey("key-1", EccCurveType.SECP256R1);
 ```
 <br>
 
@@ -3287,8 +5065,10 @@ Abstract implementations of the services in 3.1–3.5. A server extends a class 
 | `BaseEcdhServiceImpl` | `EcdhService` | `getClientPublicKey(String clientDid)`, `generateServerNonce()`, `saveEcdhSession(String clientDid, String sessionKey, String mergedNonce)` |
 | `BaseSignatureServiceImpl` | `SignatureService` | `signData(byte[] data, ProofPurpose proofPurpose)`, `getCurrentUTCTime()` |
 | `BaseTokenServiceImpl` | `TokenService` | `getWalletManager()`, `getSigningKeyId()`, `getPublicKey()`, `saveToken(String token, TokenData tokenData)`, `checkTokenRevocation(String token)` |
-| `BaseVcServiceImpl` | `VcService` | `createVcManager(...)`, `signVerifiableCredential(...)`, `saveVerifiableCredential(...)`, `checkRevocationStatus(String vcId)` |
+| `BaseVcServiceImpl` | `VcService` | `createVcManager(IssueProfile issueProfile, CredentialSubject credentialSubject)`, `signVerifiableCredential(VcManager vcManager)`, `saveVerifiableCredential(VerifiableCredential vc)`, `checkRevocationStatus(String vcId)`, and `revokeCredential(String vcId, String reason)` from `VcService`, which the base class does not implement |
 | `BaseWalletServiceImpl` | `WalletService` | `initializeDefaultKeys()` |
+
+`BaseVcServiceImpl.verifyCredential` checks the VC structure, verifies the proof with the protected method `verifyProof(Object data, Object proof, DidDocument issuerDidDoc)`, checks the expiration date (`validUntil`, ISO-8601) and calls `checkRevocationStatus`. `verifyProof` looks up the key with `BaseCoreDidUtil.getPublicKey(issuerDidDoc, verificationMethod)` (matching rule in 1.18.4) and converts `proof.type` with `ProofType.valueOf(...)`, which accepts only constant names such as `SECP_256R1_SIGNATURE_2018`. A VC that uses the standard values, such as `verificationMethod` = `did:example:issuer?versionId=1#assert` with a key whose id is `assert`, or `type` = `Secp256r1Signature2018`, therefore fails with `CommonSdkException` (`DID_DOC_VERIFICATION_METHOD_NOT_FOUND` or `SIGNATURE_VERIFICATION_FAILED`). Override `verifyProof` if your VCs use these values.
 
 ### Function Usage
 ```java
@@ -3304,9 +5084,9 @@ public class EcdhServiceImpl extends BaseEcdhServiceImpl {
 ```
 
 
-# 5. APIs - Data Models
+# 4. APIs - Data Models
 
-## 5.1 Enums
+## 4.1 Enums
 
 ## 5.1.1 EccCurveType
 
@@ -3319,8 +5099,10 @@ public class EcdhServiceImpl extends BaseEcdhServiceImpl {
 ### Enum Values
 | Value | Description |
 |---|---|
-| Secp256k1 | Secp256k1 curve |
-| Secp256r1 | Secp256r1(P-256) curve |
+| Secp256k1 | Secp256k1 curve. Constant `SECP256K1` |
+| Secp256r1 | Secp256r1(P-256) curve. Constant `SECP256R1` |
+
+The Value column is the serialized (JSON) value. Java code uses the constant name, e.g. `EccCurveType.SECP256R1`.
 
 <br>
 
@@ -3401,6 +5183,45 @@ public class EcdhServiceImpl extends BaseEcdhServiceImpl {
 | Name | Type | Description | M/O | Note |
 |---|---|---|---|---|
 | expirationTime | long | Expiration time (timestamp) | M | |
+
+<br>
+
+## 4.4.2 JwtComponents
+
+### Class Name
+`BaseAccessTokenUtil.JwtComponents`
+
+### Class Description
+`Parts of a JWT returned by BaseAccessTokenUtil.splitJwtToken and taken by verifyJwtSignature. Immutable.`
+
+### Fields
+| Name | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| header | String | Base64URL-encoded header | M | `getHeader()` |
+| payload | String | Base64URL-encoded payload | M | `getPayload()` |
+| signature | String | Base64URL-encoded signature | M | `getSignature()` |
+| signatureOrigin | String | Signing input, `header + "." + payload` | M | `getSignatureOrigin()` |
+
+Constructor: `JwtComponents(String header, String payload, String signature, String signatureOrigin)`.
+
+<br>
+
+## 4.4.3 JwtTimeClaims
+
+### Class Name
+`BaseAccessTokenUtil.JwtTimeClaims`
+
+### Class Description
+`Container for JWT time claims. It is public, but no public method of BaseAccessTokenUtil takes or returns it.`
+
+### Fields
+| Name | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| iat | long | Issued-at time (epoch seconds) | M | `getIat()` |
+| exp | long | Expiration time (epoch seconds) | M | `getExp()` |
+| currentTime | long | Time of the check (epoch seconds) | M | `getCurrentTime()` |
+
+Constructor: `JwtTimeClaims(long iat, long exp, long currentTime)`.
 
 <br>
 
@@ -3574,9 +5395,11 @@ n/a (Inherits VcMeta)
 ### Enum Values
 | Value | Description |
 |---|---|
-| RsaSignature2018 | RSA Signature (2018) |
-| Secp256k1Signature2018 | Secp256k1 ECDSA Signature (2018) |
-| Secp256r1Signature2018 | Secp256r1 ECDSA Signature (2018) |
+| RsaSignature2018 | RSA Signature (2018). Constant `RSA_SIGNATURE_2018` |
+| Secp256k1Signature2018 | Secp256k1 ECDSA Signature (2018). Constant `SECP_256K1_SIGNATURE_2018` |
+| Secp256r1Signature2018 | Secp256r1 ECDSA Signature (2018). Constant `SECP_256R1_SIGNATURE_2018` |
+
+The Value column is the serialized (JSON) value and the `toString()` result. `ProofType.valueOf` accepts only constant names; use `ProofType.fromDisplayName(String)` to convert a value such as `Secp256r1Signature2018`.
 
 <br>
 
@@ -3871,6 +5694,73 @@ static byte[] generateHmac(byte[] key, byte[] data) throws CommonSdkException
 ### Function Usage
 ```java
 byte[] hmac = BaseDigestUtil.generateHmac(keyBytes, dataBytes);
+```
+<br>
+
+## 1.14.5 generateHash (DigestType)
+
+### Class Name
+`BaseDigestUtil`
+
+### Function Name
+`generateHash`
+
+### Function Introduction
+`Generates a hash with the given digest algorithm.`
+
+Uses the crypto SDK `DigestUtils.getDigest`. `DigestType` is `org.omnione.did.crypto.enums.DigestType`. Throws `CommonSdkException` (`HASH_GENERATION_FAILED`) if `data` or `digestType` is null.
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| data | byte[] | Data to hash | M | |
+| digestType | DigestType | Hash algorithm (`SHA256`, `SHA384`, `SHA512`) | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| byte[] | Generated hash | M | |
+
+### Function Declaration
+```java
+static byte[] generateHash(byte[] data, DigestType digestType) throws CommonSdkException
+```
+
+### Function Usage
+```java
+byte[] hash = BaseDigestUtil.generateHash(dataBytes, DigestType.SHA384);
+```
+<br>
+
+## 1.14.6 generateHash512 (Bytes)
+
+### Class Name
+`BaseDigestUtil`
+
+### Function Name
+`generateHash512`
+
+### Function Introduction
+`Generates a SHA-512 hash for the data.`
+
+### Input Parameters
+| Parameter | Type | Description | M/O | Note |
+|---|---|---|---|---|
+| data | byte[] | Data to hash | M | |
+
+### Output Parameters
+| Type | Description | M/O | Note |
+|---|---|---|---|
+| byte[] | Generated SHA-512 hash (64 bytes) | M | |
+
+### Function Declaration
+```java
+static byte[] generateHash512(byte[] data) throws CommonSdkException
+```
+
+### Function Usage
+```java
+byte[] hash = BaseDigestUtil.generateHash512(dataBytes);
 ```
 <br>
 
@@ -4325,9 +6215,9 @@ VerifiableCredential signedVc = BaseCoreVcUtil.signVerifiableCredential(vcMgr, w
 ```
 <br>
 
-# 6. APIs - Exceptions
+# 5. APIs - Exceptions
 
-## 6.1 CommonSdkException
+## 5.1 CommonSdkException
 
 ### Class Name
 `CommonSdkException`
