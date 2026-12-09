@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] (v3.0.0)
+## [Released] (v3.0.0)
 
 ### 🚀 New Features
 - Shared server utilities: `BaseCoreDidUtil`, `BaseCoreVcUtil`, `BaseCryptoUtil`, `BaseDigestUtil`, `BaseMultibaseUtil`, `BaseBlockChainUtil`, `BaseAccessTokenUtil`, `BaseWalletUtil`
